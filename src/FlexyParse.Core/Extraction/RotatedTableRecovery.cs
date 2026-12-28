@@ -146,10 +146,37 @@ internal static class RotatedTableRecovery
                     .OrderByDescending(index => boxes[index].Top).Select(index => text[index]));
             }
 
-            result = new[] { header }.Concat(result.Skip(headerRows)).ToArray();
+            result = new[] { RemoveRepeatedHeaderPrefixes(header) }.Concat(result.Skip(headerRows)).ToArray();
         }
 
         return result;
+    }
+
+    private static string[] RemoveRepeatedHeaderPrefixes(string[] header)
+    {
+        var prefixes = header
+            .Select(value => value.IndexOf(':') is var separator and > 0
+                ? value[..separator].Trim()
+                : "")
+            .Where(prefix => prefix.Length > 0)
+            .GroupBy(prefix => prefix, StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < header.Length; index++)
+        {
+            var separator = header[index].IndexOf(':');
+            if (separator <= 0) continue;
+            var prefix = header[index][..separator].Trim();
+            if (prefixes.Contains(prefix) && !seen.Add(prefix))
+            {
+                header[index] = header[index][(separator + 1)..].TrimStart();
+            }
+        }
+
+        return header;
     }
 
     private static Dictionary<double, double> Snap(IEnumerable<double> coordinates)

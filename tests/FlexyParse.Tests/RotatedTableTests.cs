@@ -33,7 +33,7 @@ public class RotatedTableTests
 
         Assert.Equal(4, table.Rows.Count);
         Assert.All(table.Rows, row => Assert.Equal(4, row.Count));
-        Assert.Equal(["Element", "LOD: Nominal size", "LOD: Exact position", "LOI: Material"], table.Rows[0]);
+        Assert.Equal(["Element", "LOD: Nominal size", "Exact position", "LOI: Material"], table.Rows[0]);
         Assert.Equal(["Walls", "", "+", "+"], table.Rows[1]);
         Assert.Equal(["Decorative elements", "+", "", ""], table.Rows[2]);
         Assert.Equal(["Rooms", "", "", "+"], table.Rows[3]);
@@ -86,7 +86,8 @@ public class RotatedTableTests
         await provider.GetRequiredService<MarkdownDocumentWriter>().WriteAsync(workspace, index, output, CancellationToken.None);
         var markdown = Encoding.UTF8.GetString(output.ToArray());
         Assert.Contains("LOD: Nominal size", markdown, StringComparison.Ordinal);
-        Assert.Contains("LOD: Exact position", markdown, StringComparison.Ordinal);
+        Assert.Contains("Exact position", markdown, StringComparison.Ordinal);
+        Assert.DoesNotContain("LOD: Exact position", markdown, StringComparison.Ordinal);
         Assert.Equal(1, markdown.Split("Walls", StringSplitOptions.None).Length - 1);
         Assert.Equal(1, markdown.Split("Table caption", StringSplitOptions.None).Length - 1);
         var stored = JsonSerializer.Deserialize<StoredPage>(await File.ReadAllTextAsync(workspace.PagePath(1)), JsonDefaults.Options)!;

@@ -1,9 +1,12 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace FlexyParse.Extraction;
 
 public static class TextNormalizer
 {
+    private static readonly Regex ImageArtifact = new(@"\[\s*image-\d+\.png\s*\]", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     public static string NormalizeBlock(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))
@@ -16,7 +19,7 @@ public static class TextNormalizer
         var paragraphBreak = false;
         foreach (var line in normalized.Split('\n'))
         {
-            var collapsed = Collapse(line);
+            var collapsed = Collapse(CleanArtifacts(line, convertBulletMarker: true));
             if (collapsed.Length == 0)
             {
                 paragraphBreak = builder.Length > 0;
@@ -55,7 +58,25 @@ public static class TextNormalizer
 
     public static string NormalizeCell(string? text)
     {
-        return Collapse(text).Normalize(NormalizationForm.FormKC);
+        return Collapse(CleanArtifacts(text, convertBulletMarker: true)).Normalize(NormalizationForm.FormKC);
+    }
+
+    private static string? CleanArtifacts(string? text, bool convertBulletMarker)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        var cleaned = ImageArtifact.Replace(text, "");
+        if (convertBulletMarker)
+        {
+            // Some PDF fonts expose the standard bullet as U+F0B7 ("").
+            // Convert it only when it is a list marker so ordinary text is preserved.
+            cleaned = Regex.Replace(cleaned, @"^(\s*)\uF0B7(?=\s|$)", "$1-", RegexOptions.CultureInvariant);
+        }
+
+        return cleaned;
     }
 
     public static string Collapse(string? text)

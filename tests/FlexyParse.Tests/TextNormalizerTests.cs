@@ -23,6 +23,7 @@ public class TextNormalizerTests
     [InlineData("First\n\n- Item\ncontinued", "First\n\n- Item continued")]
     [InlineData("A\u00a0B\nＣ", "A B C")]
     [InlineData("well-\nknown", "well- known")]
+    [InlineData("[image-1.png] Основное\n[image-2.png] Следующее", "- Основное\n- Следующее")]
     public void NormalizesPdfWrappingWithoutRemovingParagraphOrListBoundaries(string? source, string expected)
     {
         Assert.Equal(expected, TextNormalizer.NormalizeBlock(source));
@@ -32,6 +33,7 @@ public class TextNormalizerTests
     public void CellNormalizationStillCollapsesAllWhitespace()
     {
         Assert.Equal("First second third", TextNormalizer.NormalizeCell("First\n\nsecond\r\nthird"));
+        Assert.Equal("- Item", TextNormalizer.NormalizeCell("[image-3.png] Item"));
     }
 
     [Fact]
