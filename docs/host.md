@@ -108,6 +108,12 @@ Explicit empty values clear lower-priority values. The GPU Compose stack explici
 
 Use standard nested .NET keys for settings without a short alias. For example, FlexyParse__ImageInput__MaxPixels controls the decoded-image pixel limit.
 
+### Archive uploads
+
+The web UI and both multipart routes accept ZIP, 7z, RAR, TAR, GZ and TGZ. SharpCompress extracts files into the request workspace under generated names. Host selects documents by extension, including common Office and HTML files when Gotenberg is enabled. Unknown extensions and links are skipped. Each uploaded archive must yield at least one supported document. Results use a flat ZIP with unique names even for one document.
+
+Limits: eight archive levels, 10,000 entries per request including skipped entries, `FLEXYPARSE_MAX_UPLOAD_BYTES` per upload and extracted file, and `FLEXYPARSE_MAX_FILES_PER_REQUEST` documents across archives and loose files. Passwords are unsupported.
+
 ### Supported conversion parameters
 
 The HTTP API supports **to_formats**, **do_ocr**, **ocr_language**, **image_export_mode** and **include_images**. These options are executed by FlexyParse for uploaded files, URL/Base64 sources and background tasks. See the [API guide](api.md) for defaults and examples, **/v1/capabilities** for the supported option list and **/openapi.json** for validation schemas.

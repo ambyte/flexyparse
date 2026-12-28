@@ -6,6 +6,7 @@ using FlexyParse.Recognition;
 using FlexyParse.Storage;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Net.Http.Headers;
+using SharpCompress.Archives;
 
 namespace FlexyParse.Hosting;
 
@@ -14,6 +15,8 @@ internal sealed class ConversionBatch : IDisposable
     private readonly bool _keepResults;
     public string Directory { get; }
     public List<UploadedFile> Files { get; } = [];
+    public bool HasArchive { get; private set; }
+    private int _entriesRead;
     public ConversionOptions Options { get; set; } = new();
     public string? SourceRequestPath { get; set; }
 
@@ -24,7 +27,23 @@ internal sealed class ConversionBatch : IDisposable
         System.IO.Directory.CreateDirectory(Directory);
     }
 
-    public string NewPath() => Path.Combine(Directory, Guid.NewGuid().ToString("N"));
+public string NewPath() => Path.Combine(Directory, Guid.NewGuid().ToString("N"));
+
+    private static readonly HashSet<string> ArchiveExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".zip", ".7z", ".rar", ".tar", ".gz", ".tgz"
+    };
+
+    private static readonly HashSet<string> NativeInputExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".pdf", ".md", ".markdown", ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".ico"
+    };
+
+    private static readonly HashSet<string> GotenbergInputExtensions = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".doc", ".docx", ".dot", ".dotx", ".xls", ".xlsx", ".xlt", ".xltx", ".ppt", ".pptx", ".odp", ".ods", ".odt",
+        ".html", ".htm", ".txt", ".rtf", ".csv"
+    };
 
     public static async Task<ConversionBatch> ReadFilesAsync(HttpRequest request, FlexyParseOptions settings, CancellationToken token)
     {
@@ -77,9 +96,11 @@ internal sealed class ConversionBatch : IDisposable
                     var name = FileNameSanitizer.Sanitize(HeaderUtilities.RemoveQuotes(
                         disposition.FileNameStar.HasValue ? disposition.FileNameStar : disposition.FileName).ToString());
                     var path = batch.NewPath();
-                    await using var output = File.Create(path);
-                    await LimitedStreamCopy.CopyAsync(section.Body, output, settings.MaxUploadBytes, token).ConfigureAwait(false);
-                    batch.Files.Add(new UploadedFile(name, path));
+                    await using (var output = File.Create(path))
+                    {
+                        await LimitedStreamCopy.CopyAsync(section.Body, output, settings.MaxUploadBytes, token).ConfigureAwait(false);
+                    }
+                    await AddFileOrArchiveAsync(batch, new UploadedFile(name, path), settings, token).ConfigureAwait(false);
                 }
                 else
                 {
@@ -138,6 +159,92 @@ internal sealed class ConversionBatch : IDisposable
             batch.Dispose();
             throw;
         }
+    }
+
+    private static async Task AddFileOrArchiveAsync(ConversionBatch batch, UploadedFile file,
+        FlexyParseOptions settings, CancellationToken token, int depth = 0)
+    {
+        if (!IsArchive(file.FileName))
+        {
+            batch.Files.Add(file);
+            return;
+        }
+
+        if (depth >= 8)
+        {
+            throw Invalid("Nested archives are limited to eight levels.");
+        }
+
+        batch.HasArchive = true;
+        var filesBeforeArchive = batch.Files.Count;
+        try
+        {
+            using var source = File.OpenRead(file.Path);
+            using var archive = ArchiveFactory.Open(source);
+            foreach (var entry in archive.Entries)
+            {
+                token.ThrowIfCancellationRequested();
+                if (++batch._entriesRead > 10000)
+                {
+                    throw Invalid("Too many archive entries.");
+                }
+                if (entry.IsDirectory || entry.LinkTarget is not null) continue;
+
+                var name = Path.GetFileName(entry.Key?.Replace('\\', '/'));
+                if (archive.Type == SharpCompress.Common.ArchiveType.GZip && string.IsNullOrEmpty(name))
+                {
+                    name = file.FileName.EndsWith(".tgz", StringComparison.OrdinalIgnoreCase)
+                        ? "contents.tar" : Path.GetFileNameWithoutExtension(file.FileName);
+                }
+                if (string.IsNullOrWhiteSpace(name) || name.StartsWith("._", StringComparison.Ordinal)) continue;
+                name = FileNameSanitizer.Sanitize(name);
+                if (!IsSupportedInput(name, settings)) continue;
+                if (entry.IsEncrypted) throw Invalid("Encrypted archives are not supported.");
+
+                batch.CheckCount(settings);
+                if (entry.Size > settings.MaxUploadBytes)
+                {
+                    throw new DocumentConversionException(ConversionStatus.PayloadTooLarge, "Archived file exceeds the allowed size.");
+                }
+
+                var path = batch.NewPath();
+                await using (var input = entry.OpenEntryStream())
+                await using (var output = File.Create(path))
+                {
+                    await LimitedStreamCopy.CopyAsync(input, output, settings.MaxUploadBytes, token).ConfigureAwait(false);
+                }
+                await AddFileOrArchiveAsync(batch, new UploadedFile(name, path), settings, token, depth + 1).ConfigureAwait(false);
+            }
+        }
+        catch (Exception exception) when (exception is InvalidDataException or EndOfStreamException or ArgumentException
+            or InvalidOperationException or SharpCompress.Common.SharpCompressException or NotSupportedException
+            or System.Security.Cryptography.CryptographicException)
+        {
+            throw Invalid($"Unable to read archive '{file.FileName}'.");
+        }
+        finally
+        {
+            if (!batch._keepResults) TryDelete(file.Path);
+        }
+
+        if (depth == 0 && batch.Files.Count == filesBeforeArchive)
+        {
+            throw Invalid($"Archive '{file.FileName}' does not contain supported documents.");
+        }
+    }
+
+    private static bool IsArchive(string fileName) => ArchiveExtensions.Contains(Path.GetExtension(fileName));
+
+    private static bool IsSupportedInput(string fileName, FlexyParseOptions settings) =>
+        NativeInputExtensions.Contains(Path.GetExtension(fileName))
+        || (!string.IsNullOrWhiteSpace(settings.GotenbergUrl) && GotenbergInputExtensions.Contains(Path.GetExtension(fileName)))
+        || IsArchive(fileName);
+
+    private static void TryDelete(string path)
+    {
+        try { File.Delete(path); }
+        catch (IOException) { /* Batch disposal retries directory cleanup. */ }
+        catch (UnauthorizedAccessException) { /* Batch disposal retries directory cleanup. */ }
     }
 
     public void CheckCount(FlexyParseOptions settings)

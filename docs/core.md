@@ -93,6 +93,8 @@ The [conversion input](../src/FlexyParse.Core/Pipeline/ConversionInput.cs) expos
 
 Host applies only conversion parameters implemented by FlexyParse: output formats, recognition enablement, the local OCR profile, image export mode and image inclusion. Unsupported Docling-specific engines, presets and enrichment options are ignored at the HTTP boundary and logged by name only, without values or external delegation. Supported options retain validation. The same policy covers multipart and JSON, including background admission; unknown option values are cleared from the in-memory options before queuing. Core's filtering and output behavior apply to both synchronous and background HTTP conversions.
 
+The Host accepts SharpCompress-supported archive uploads on its multipart file endpoint. It extracts supported documents, including documents in nested archives up to eight levels, into the request workspace and sends them through the ordinary batch conversion path. Archive handling belongs to Host; Core receives individual sanitized documents.
+
 The Host web interface supports Russian and English. It selects the initial language from the browser locale, provides a manual language selector, uses Markdown as the default output format, and groups image recognition and the API key under the Additional panel. The elapsed-time indicator appears only while a conversion is running. These are presentation settings and do not change Core conversion defaults.
 
 ## Errors and resource ownership

@@ -103,7 +103,7 @@ URL and Base64 sources can be combined within the batch limit. Only public HTTP(
 
 Depending on requested formats, the document includes **md_content**, **json_content** and/or **html_content**. JSON content is an object, not an encoded JSON string. The same wrapper is returned even when only Markdown or HTML is requested.
 
-**Multiple documents** return a ZIP archive containing the requested output files. A conversion failure fails the batch; do not expect a partial-success archive.
+**Multiple documents** return a ZIP archive containing the requested output files. Multipart uploads may also be SharpCompress-supported archives; supported documents inside are extracted and converted as one batch, while unsupported entries are skipped. A conversion failure fails the batch; do not expect a partial-success archive.
 
 Referenced image export with image inclusion enabled returns ZIP regardless of document count. The archive includes image assets and all requested output files; no response exposes links into a disposable server workspace.
 

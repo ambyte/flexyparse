@@ -249,7 +249,7 @@ internal sealed class ConversionOperationFilter(IOptions<FlexyParseOptions> sett
 
     private static void ConversionResponses(OpenApiOperation operation, OperationFilterContext context)
     {
-        operation.Description = "One document returns a JSON envelope; multiple documents return a ZIP of ordinary output files. "
+        operation.Description = "One document returns a JSON envelope; multiple documents or supported archive uploads return a ZIP of ordinary output files. "
             + "Referenced image export returns a ZIP even for one document, with image assets included. "
             + "JSON content uses the FlexyParse model, not DoclingDocument. Unsupported parameters are ignored with warning logs containing names only. "
             + "Each requested format runs the existing converter separately. Disconnecting cancels processing.";

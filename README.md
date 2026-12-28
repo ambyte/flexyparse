@@ -15,7 +15,7 @@ Convert **PDF, Office documents and images to JSON, Markdown or HTML** using a w
 - Choose an OpenAI-compatible vision API or local RapidOCR / Nemotron recognition.
 - Optionally enable local layout analysis for columns, table detection and image segmentation.
 - Process files, public URLs or Base64 sources; use background jobs for long conversions.
-- Download one document or a ZIP archive for a batch.
+- Download one document or a ZIP archive for a batch. Web uploads can include ZIP, 7z, RAR and other SharpCompress-supported archives; supported documents inside are converted and returned in one result ZIP.
 - Use the web UI in Russian or English; the language is selected automatically from the browser and can be changed manually. Markdown is the default output format, while image recognition and other secondary controls are grouped under **Additional**.
 - Export images as placeholders, embedded data URLs or referenced assets in a ZIP; skip tiny images before native recognition.
 

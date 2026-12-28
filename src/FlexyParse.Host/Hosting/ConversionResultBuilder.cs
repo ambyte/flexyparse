@@ -50,7 +50,8 @@ internal static class ConversionResultBuilder
         }).ConfigureAwait(false);
 
         var resultPath = Path.Combine(batch.Directory, "result");
-        if (batch.Files.Count == 1 && !referencedImages)
+        var singleDocument = batch.Files.Count == 1 && !batch.HasArchive && !referencedImages;
+        if (singleDocument)
         {
             var document = new Dictionary<string, object?>();
             foreach (var result in results)
@@ -113,7 +114,7 @@ internal static class ConversionResultBuilder
         }
 
         token.ThrowIfCancellationRequested();
-        return batch.Files.Count == 1 && !referencedImages
+        return singleDocument
             ? new ConversionResult(resultPath, "application/json; charset=utf-8", null)
             : new ConversionResult(resultPath, "application/zip", "flexyparse.zip");
     }

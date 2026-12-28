@@ -326,6 +326,69 @@ public sealed partial class HttpConversionTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ArchiveUploadExtractsSupportedDocumentsAndReturnsBatchZip(bool includeNested)
+    {
+        static byte[] CreateZip(params (string Name, string Content)[] files)
+        {
+            using var output = new MemoryStream();
+            using (var archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                foreach (var (name, content) in files)
+                {
+                    using var writer = new StreamWriter(archive.CreateEntry(name).Open(), Encoding.UTF8, leaveOpen: false);
+                    writer.Write(content);
+                }
+            }
+            return output.ToArray();
+        }
+
+        var nested = CreateZip(("nested.md", "# Nested"));
+        using var outer = new MemoryStream();
+        using (var archive = new ZipArchive(outer, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using (var writer = new StreamWriter(archive.CreateEntry("folder/first.md").Open(), Encoding.UTF8, leaveOpen: false))
+            {
+                writer.Write("# First");
+            }
+
+            if (includeNested)
+            {
+                using (var nestedStream = archive.CreateEntry("folder/nested.zip").Open())
+                {
+                    nestedStream.Write(nested);
+                }
+            }
+            using var ignored = new StreamWriter(archive.CreateEntry("ignored.bin").Open(), Encoding.UTF8, leaveOpen: false);
+            ignored.Write("ignored");
+        }
+
+        await using var server = await TestServer.StartAsync();
+        using var form = new MultipartFormDataContent();
+        form.Add(new ByteArrayContent(outer.ToArray()), "files", "documents.zip");
+        form.Add(new StringContent("md"), "to_formats");
+        form.Add(new StringContent("false"), "do_ocr");
+
+        using var response = await server.Client.PostAsync("/v1/convert/file", form);
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("application/zip", response.Content.Headers.ContentType?.MediaType);
+        using var result = new ZipArchive(await response.Content.ReadAsStreamAsync(), ZipArchiveMode.Read);
+        Assert.Equal(includeNested ? new[] { "first.md", "nested.md" } : ["first.md"], result.Entries.Select(entry => entry.FullName).Order(StringComparer.Ordinal));
+        using var reader = new StreamReader(result.GetEntry("first.md")!.Open());
+        Assert.Equal("# First", await reader.ReadToEndAsync());
+    }
+
+    [Fact]
+    public async Task ArchiveUploadRejectsInvalidData()
+    {
+        await using var server = await TestServer.StartAsync();
+        using var form = Form("invalid", "broken.zip");
+        using var response = await server.Client.PostAsync("/v1/convert/file", form);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Base64SourceUsesFilenameAndOptions()
     {
@@ -341,7 +404,7 @@ public sealed partial class HttpConversionTests
         Assert.Equal("# Hello", converter.Content);
         Assert.False(converter.DoOcr);
         Assert.Equal(OutputFormat.Html, converter.Format);
-        Assert.False(Directory.Exists(converter.UploadDirectory));
+        await WaitForCleanupAsync(converter.UploadDirectory!);
     }
 
     [Fact]
