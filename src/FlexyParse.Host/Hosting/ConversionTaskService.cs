@@ -35,6 +35,7 @@ public sealed class ConversionTaskService : BackgroundService
     private readonly IServiceScopeFactory _scopes;
     private readonly TimeProvider _clock;
     private readonly ILogger<ConversionTaskService> _logger;
+    private readonly ProcessingMonitor _monitor;
     private int _reservations;
     private int _pending;
     private int _webSockets;
@@ -42,13 +43,14 @@ public sealed class ConversionTaskService : BackgroundService
     private bool _stopping;
 
     public ConversionTaskService(IOptions<AsyncConversionOptions> options, IOptions<FlexyParseOptions> conversionOptions,
-        IServiceScopeFactory scopes, TimeProvider clock, ILogger<ConversionTaskService> logger)
+        IServiceScopeFactory scopes, TimeProvider clock, ILogger<ConversionTaskService> logger, ProcessingMonitor monitor)
     {
         _options = options.Value;
         _conversionOptions = conversionOptions.Value;
         _scopes = scopes;
         _clock = clock;
         _logger = logger;
+        _monitor = monitor;
         _queue = Channel.CreateBounded<Job>(new BoundedChannelOptions(_options.QueueCapacity)
         {
             FullMode = BoundedChannelFullMode.Wait,
@@ -66,6 +68,7 @@ public sealed class ConversionTaskService : BackgroundService
                 && options.MaxWebSocketConnections > 0, "All FlexyParse:Async limits must be positive.")
             .ValidateOnStart();
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
+        services.TryAddSingleton<ProcessingMonitor>();
         services.AddSingleton<ConversionTaskService>();
         services.AddHostedService(provider => provider.GetRequiredService<ConversionTaskService>());
     }
@@ -109,6 +112,7 @@ public sealed class ConversionTaskService : BackgroundService
                     service._pending--;
                     throw new DocumentConversionException(StatusCodes.Status503ServiceUnavailable, "The asynchronous task queue is full.");
                 }
+                service._monitor.Register(batch);
                 return service.Snapshot(job);
             }
         }
@@ -191,6 +195,7 @@ public sealed class ConversionTaskService : BackgroundService
                 {
                     if (job.State is "pending" or "started")
                     {
+                        _monitor.Remove(job.Batch);
                         job.State = "failure";
                         job.Error = "The server is stopping.";
                         job.ErrorStatus = StatusCodes.Status503ServiceUnavailable;
@@ -229,9 +234,11 @@ public sealed class ConversionTaskService : BackgroundService
                 {
                     await scope.ServiceProvider.GetRequiredService<SourceDocumentService>()
                         .ResolveAsync(job.Batch, _conversionOptions, token).ConfigureAwait(false);
+                    _monitor.Register(job.Batch);
                 }
                 var result = await ConversionResultBuilder.BuildAsync(job.Batch,
-                    scope.ServiceProvider.GetRequiredService<IDocumentConverter>(), _conversionOptions, job.Stopwatch, token).ConfigureAwait(false);
+                    scope.ServiceProvider.GetRequiredService<IDocumentConverter>(), _conversionOptions, job.Stopwatch, token,
+                    _monitor).ConfigureAwait(false);
                 // Keep only the final result for the retention period, not uploaded source documents.
                 if (!_conversionOptions.KeepResults)
                 {
@@ -258,6 +265,7 @@ public sealed class ConversionTaskService : BackgroundService
             }
             finally
             {
+                _monitor.Remove(job.Batch);
                 lock (_gate) { job.CompletedAt = _clock.GetUtcNow(); Signal(job); }
             }
         }

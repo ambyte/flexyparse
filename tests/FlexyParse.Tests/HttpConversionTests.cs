@@ -723,7 +723,7 @@ public sealed partial class HttpConversionTests
         public HttpClient Client { get; } = client;
         public Task StopAsync() => app.StopAsync();
 
-        public static async Task<TestServer> StartAsync(Action<IServiceCollection>? configure = null, string apiKey = "")
+        public static async Task<TestServer> StartAsync(Action<IServiceCollection>? configure = null, string apiKey = "", string monitorPassword = "")
         {
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -736,6 +736,7 @@ public sealed partial class HttpConversionTests
             builder.Services.AddFlexyParse(builder.Configuration);
             SourceDocumentService.AddServices(builder.Services);
             ConversionTaskService.AddServices(builder.Services);
+            builder.Configuration["FlexyParse:Monitoring:Password"] = monitorPassword;
             ApiKeyAuthentication.AddServices(builder.Services, builder.Configuration);
             ApiDocumentation.AddServices(builder.Services);
             builder.Services.Configure<FlexyParseOptions>(options => options.RecognizeImages = false);
@@ -747,6 +748,7 @@ public sealed partial class HttpConversionTests
             app.UseDefaultFiles();
             app.UseStaticFiles();
             ConvertEndpoints.Map(app);
+            MonitoringEndpoints.Map(app);
             await app.StartAsync();
             var addresses = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>();
             return new TestServer(app, new HttpClient { BaseAddress = new Uri(Assert.Single(addresses!.Addresses)) });

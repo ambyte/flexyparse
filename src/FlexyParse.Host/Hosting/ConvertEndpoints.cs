@@ -22,15 +22,15 @@ public static class ConvertEndpoints
             async_support = true,
             limits = new { max_file_size = settings.Value.MaxUploadBytes, max_num_files = settings.Value.MaxFilesPerRequest }
         }));
-        app.MapPost("/v1/convert/file", (HttpContext context, IDocumentConverter converter, IOptions<FlexyParseOptions> settings) =>
-            ConvertAsync(context, converter, settings.Value, null, app.Lifetime.ApplicationStopping));
-        app.MapPost("/v1/convert/source", (HttpContext context, IDocumentConverter converter, IOptions<FlexyParseOptions> settings, SourceDocumentService sources) =>
-            ConvertAsync(context, converter, settings.Value, sources, app.Lifetime.ApplicationStopping));
+        app.MapPost("/v1/convert/file", (HttpContext context, IDocumentConverter converter, IOptions<FlexyParseOptions> settings, ProcessingMonitor monitor) =>
+            ConvertAsync(context, converter, settings.Value, null, monitor, app.Lifetime.ApplicationStopping));
+        app.MapPost("/v1/convert/source", (HttpContext context, IDocumentConverter converter, IOptions<FlexyParseOptions> settings, SourceDocumentService sources, ProcessingMonitor monitor) =>
+            ConvertAsync(context, converter, settings.Value, sources, monitor, app.Lifetime.ApplicationStopping));
         AsyncConversionEndpoints.Map(app);
     }
 
     private static async Task<IResult> ConvertAsync(HttpContext context, IDocumentConverter converter,
-        FlexyParseOptions settings, SourceDocumentService? sources, CancellationToken stopping)
+        FlexyParseOptions settings, SourceDocumentService? sources, ProcessingMonitor monitor, CancellationToken stopping)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted, stopping);
         var token = cancellation.Token;
@@ -42,7 +42,9 @@ public static class ConvertEndpoints
             batch = sources is null
                 ? await ConversionBatch.ReadFilesAsync(context.Request, settings, token).ConfigureAwait(false)
                 : await sources.ReadAsync(context.Request, settings, token).ConfigureAwait(false);
-            var result = await ConversionResultBuilder.BuildAsync(batch, converter, settings, stopwatch, token).ConfigureAwait(false);
+            monitor.Register(batch);
+            var result = await ConversionResultBuilder.BuildAsync(batch, converter, settings, stopwatch, token,
+                monitor).ConfigureAwait(false);
             var stream = new CleanupDirectoryStream(result.Path, batch);
             transferred = true;
             return Results.Stream(stream, result.ContentType, result.DownloadName);
@@ -61,6 +63,7 @@ public static class ConvertEndpoints
         }
         finally
         {
+            if (batch is not null) monitor.Remove(batch);
             if (!transferred)
             {
                 batch?.Dispose();

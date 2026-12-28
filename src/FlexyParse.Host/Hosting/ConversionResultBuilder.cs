@@ -14,7 +14,8 @@ internal sealed record ConversionResult(string Path, string ContentType, string?
 internal static class ConversionResultBuilder
 {
     public static async Task<ConversionResult> BuildAsync(ConversionBatch batch, IDocumentConverter converter,
-        FlexyParseOptions settings, Stopwatch stopwatch, CancellationToken token)
+        FlexyParseOptions settings, Stopwatch stopwatch, CancellationToken token,
+        ProcessingMonitor monitor)
     {
         var formats = batch.Options.GetFormats();
         var referencedImages = batch.Options.IncludeImages && batch.Options.GetExportMode() == ImageExportMode.Referenced;
@@ -25,6 +26,22 @@ internal static class ConversionResultBuilder
             MaxDegreeOfParallelism = Math.Min(settings.ResolveDocumentParallelism(), batch.Files.Count),
             CancellationToken = token
         }, async (file, ct) =>
+        {
+            monitor.Start(file.Path);
+            try
+            {
+                await ConvertFileAsync(file, ct).ConfigureAwait(false);
+                monitor.Complete(file.Path, succeeded: true);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+            catch
+            {
+                monitor.Complete(file.Path, succeeded: false);
+                throw;
+            }
+        }).ConfigureAwait(false);
+
+        async Task ConvertFileAsync(UploadedFile file, CancellationToken ct)
         {
             foreach (var format in formats)
             {
@@ -47,7 +64,7 @@ internal static class ConversionResultBuilder
                     results.Add(new ConvertedFile(file.FileName, format, path));
                 }
             }
-        }).ConfigureAwait(false);
+        }
 
         var resultPath = Path.Combine(batch.Directory, "result");
         var singleDocument = batch.Files.Count == 1 && !batch.HasArchive && !referencedImages;

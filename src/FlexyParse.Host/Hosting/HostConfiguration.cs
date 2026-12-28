@@ -9,6 +9,7 @@ internal static class HostConfiguration
     private static readonly (string Variable, string Key)[] EnvironmentAliases =
     [
         ("FLEXYPARSE_API_KEY", "FlexyParse:Host:ApiKey"),
+        ("FLEXYPARSE_MONITOR_PASSWORD", "FlexyParse:Monitoring:Password"),
         ("FLEXYPARSE_MAX_CONCURRENT_DOCUMENTS", "FlexyParse:MaxConcurrentDocuments"),
         ("FLEXYPARSE_MAX_CONCURRENT_IMAGE_RECOGNITIONS", "FlexyParse:MaxConcurrentImageRecognitions"),
         ("FLEXYPARSE_MAX_UPLOAD_BYTES", "FlexyParse:MaxUploadBytes"),

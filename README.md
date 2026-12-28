@@ -48,6 +48,10 @@ Requires Docker with Linux containers and **Docker Compose 2.24+**. Run from the
    ```
 
 Open **<http://localhost:8080>**. Interactive API documentation: <http://localhost:8080/docs>.
+
+### Processing monitor
+
+Set `FLEXYPARSE_MONITOR_PASSWORD` in the service environment (root `.env` for Compose), restart the service or recreate its container, then open **<http://localhost:8080/monitor>**. Sign in as `monitor` with that password. The monitoring interface is in English, refreshes every two seconds, and shows queued and running documents, successes and failures since startup. A blank password disables the routes. Use HTTPS outside localhost.
 The standard stack does not expose a GPU. First use of a local provider downloads and verifies its models; follow startup progress in the logs.
 
 To work without recognition, turn it off in the UI or explicitly send **do_ocr=false** in API requests. This still extracts native PDF text/tables and processes Markdown.

@@ -76,6 +76,7 @@ public sealed class HostConfigurationTests
 
     [Theory]
     [InlineData("FLEXYPARSE_API_KEY", "Host:ApiKey")]
+    [InlineData("FLEXYPARSE_MONITOR_PASSWORD", "Monitoring:Password")]
     [InlineData("FLEXYPARSE_MAX_CONCURRENT_DOCUMENTS", "MaxConcurrentDocuments")]
     [InlineData("FLEXYPARSE_MAX_CONCURRENT_IMAGE_RECOGNITIONS", "MaxConcurrentImageRecognitions")]
     [InlineData("FLEXYPARSE_MAX_UPLOAD_BYTES", "MaxUploadBytes")]

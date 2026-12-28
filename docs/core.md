@@ -4,6 +4,8 @@ FlexyParse targets .NET 10. Use Core from a .NET application without starting th
 
 ## Components
 
+The HTTP host tracks each staged file across all requested output formats. It counts one success after all formats finish or one failure if conversion fails. Files extracted from archives count separately, even with identical names. Direct Core calls and CLI conversions are outside the web monitor.
+
 | Project | Responsibility |
 | --- | --- |
 | [Core](../src/FlexyParse.Core/FlexyParse.Core.csproj) | Conversion orchestration, PDF/image extraction, layout planning, Markdown parsing and JSON/Markdown/HTML output. Includes the OpenAI-compatible recognizer. |

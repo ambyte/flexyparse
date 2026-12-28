@@ -72,6 +72,7 @@ public static class Program
         app.UseDefaultFiles();
         app.UseStaticFiles();
         ConvertEndpoints.Map(app);
+        MonitoringEndpoints.Map(app);
         await app.RunAsync().ConfigureAwait(false);
     }
 

@@ -80,6 +80,14 @@ Deployment regression tests render Compose configuration in temporary directorie
 
 ## Configuration
 
+### Processing monitor
+
+Set `FlexyParse:Monitoring:Password` or `FLEXYPARSE_MONITOR_PASSWORD` at startup. A missing or blank password leaves `/monitor` and `/monitor/status` unmapped (404). Both routes require HTTP Basic authentication with username `monitor` and a dedicated password. Use TLS and rate-limit login attempts at the reverse proxy. Restrict access to operators: the page includes filenames. The public OpenAPI document omits these routes.
+
+The English-language page reads `/monitor/status` every two seconds. Each instance keeps its own totals until restart. `queued` covers staged documents waiting for a worker or batch slot. `processing` includes waiting for the shared Core concurrency gate. Background source requests appear separately until their files are resolved. Completed files leave the list immediately. Cancelled files, upload errors and source resolution failures do not increment conversion totals. Packaging and downloads do not change the counters.
+
+ASP.NET Core request lifecycle logs are configured at `Warning`, including in Development, so routine monitor polling and other successful HTTP requests do not fill the console. FlexyParse processing messages at `Information`, plus all warnings and errors, remain enabled.
+
 Start with **MAIN SETTINGS** in the [environment template](../.env.example): port, incoming API key, recognition provider, model API and Gotenberg address. Separate sections cover local recognition, layout analysis, advanced API settings, processing limits, background jobs and debugging. Full defaults are in [Host settings](../src/FlexyParse.Host/appsettings.json).
 
 Compose loads the root `.env` file. For local CPU OCR without a model API key, set `FLEXYPARSE_RECOGNITION_PROVIDER=RapidOcr` there. Direct .NET execution reads process environment variables or standard .NET configuration. Host priority, highest first:
