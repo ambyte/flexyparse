@@ -23,7 +23,7 @@ services:
     image: gotenberg/gotenberg:8
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${FLEXYPARSE_GOTENBERG_PORT:-3000}:3000"
     command:
       - "gotenberg"
       - "--api-timeout=${FLEXYPARSE_GOTENBERG_TIMEOUT_SECONDS:-180}s"

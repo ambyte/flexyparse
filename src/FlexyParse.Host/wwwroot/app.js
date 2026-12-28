@@ -18,12 +18,33 @@
     const recognition = document.getElementById("recognize-images");
     const apiKey = document.getElementById("api-key");
     const elapsedTime = document.getElementById("elapsed-time");
+    const elapsed = elapsedTime.closest?.(".elapsed");
+    const language = document.getElementById("language");
     const requestOutputs = new WeakMap();
     const cancelledRequests = new WeakSet();
     let activeRequest;
     let downloadUrl;
     let timerStartedAt;
     let timerInterval;
+
+    const translations = {
+        en: { language: "Language", title: "Convert documents without extra steps.", intro: "Upload a PDF, image or Markdown file, or paste a document link. Select a format and download the result. Multiple files are returned as a single ZIP archive.", conversion: "Document conversion", source: "Document source", filesSource: "Files from device", urlSource: "Link (URL)", choose: "Choose documents", supported: "PDF, images, Markdown and other documents (via Gotenberg)", noFiles: "Files not selected yet.", documentUrl: "Document URL", urlPlaceholder: "https://example.com/document.pdf", urlHelp: "Direct public HTTP(S) link to the document. The file will be downloaded by the server. Links to the local network and redirects are not supported.", format: "Result format", recognition: "Image recognition", enable: "Enable", disable: "Disable", recognitionHelp: "When recognizing images, they are sent to an external API. This option is not used for Markdown.", advanced: "Additional", apiKey: "API key (if required)", apiKeyHelp: "Sent as X-Api-Key to this server only. Not saved in browser storage.", elapsed: "Elapsed time", convert: "Convert", cancel: "Cancel", ready: "All set up and ready to go. Select files or paste the document URL.", downloadResult: "Download result", footer: "Files are processed using the existing FlexyParse API. The service is intended for a trusted network." },
+        ru: { language: "Язык", title: "Конвертируйте документы без лишних шагов.", intro: "Загрузите PDF, изображение или Markdown-файл либо вставьте ссылку на документ. Выберите формат и скачайте результат. Несколько файлов возвращаются одним ZIP-архивом.", conversion: "Конвертация документа", source: "Источник документа", filesSource: "Файлы с устройства", urlSource: "Ссылка (URL)", choose: "Выберите документы", supported: "PDF, изображения, Markdown и другие документы (через Gotenberg)", noFiles: "Файлы ещё не выбраны.", documentUrl: "URL документа", urlPlaceholder: "https://example.com/document.pdf", urlHelp: "Прямая общедоступная ссылка HTTP(S) на документ. Сервер скачает файл. Ссылки на локальную сеть и перенаправления не поддерживаются.", format: "Формат результата", recognition: "Распознавание изображений", enable: "Включить", disable: "Выключить", recognitionHelp: "При распознавании изображения отправляются во внешний API. Для Markdown этот параметр не используется.", advanced: "Дополнительно", apiKey: "API-ключ (если требуется)", apiKeyHelp: "Отправляется только этому серверу в заголовке X-Api-Key. Не сохраняется в браузере.", elapsed: "Время выполнения", convert: "Распознать", cancel: "Отмена", ready: "Всё готово. Выберите файлы или вставьте URL документа.", downloadResult: "Скачать результат", footer: "Файлы обрабатываются существующим API FlexyParse. Сервис предназначен для доверенной сети." }
+    };
+    function translate(key) { return translations[language.value]?.[key] || translations.en[key] || key; }
+    function applyLanguage() {
+        const selected = translations[language.value] ? language.value : "en";
+        language.value = selected;
+        if (document.documentElement) {
+            document.documentElement.lang = selected;
+        }
+        document.querySelectorAll?.("[data-i18n]").forEach(element => element.textContent = translate(element.dataset.i18n));
+        document.querySelectorAll?.("[data-i18n-aria-label]").forEach(element => element.setAttribute("aria-label", translate(element.dataset.i18nAriaLabel)));
+        document.querySelectorAll?.("[data-i18n-placeholder]").forEach(element => element.placeholder = translate(element.dataset.i18nPlaceholder));
+    }
+    language.value = typeof navigator !== "undefined" && navigator.language?.toLowerCase().startsWith("ru") ? "ru" : "en";
+    language.addEventListener("change", applyLanguage);
+    applyLanguage();
 
     function updateTimer() {
         const seconds = Math.floor((performance.now() - timerStartedAt) / 1000);
@@ -109,6 +130,9 @@
         busy.hidden = true;
         progress.hidden = true;
         cancel.hidden = true;
+        if (elapsed) {
+            elapsed.hidden = true;
+        }
     }
 
     cancel.addEventListener("click", () => {
@@ -122,15 +146,15 @@
         // and re-enable the submit button. The server observes RequestAborted.
         xhr.abort();
         finish();
-        showStatus("The process has been cancelled. You can start the conversion again.");
+        showStatus(language.value === "ru" ? "Процесс отменён. Можно начать конвертацию снова." : "The process has been cancelled. You can start the conversion again.");
         convert.focus();
     });
 
     files.addEventListener("change", () => {
         const selected = Array.from(files.files);
         summary.textContent = selected.length
-            ? `${selected.length} file(s): ${selected.map(file => file.name).join(", ")}`
-            : "No files have been selected yet.";
+            ? (language.value === "ru" ? `${selected.length} файл(ов): ${selected.map(file => file.name).join(", ")}` : `${selected.length} file(s): ${selected.map(file => file.name).join(", ")}`)
+            : translate("noFiles");
     });
 
     form.addEventListener("htmx:configRequest", event => {
@@ -155,14 +179,19 @@
         startTimer();
         clearDownload();
         form.setAttribute("aria-busy", "true");
+        if (elapsed) {
+            elapsed.hidden = false;
+        }
         busy.hidden = false;
         cancel.hidden = false;
         progress.value = 0;
         progress.hidden = isUrlSource();
-        busy.textContent = isUrlSource() ? "Downloading and processing document…" : "Processing document…";
-        showStatus(isUrlSource()
-            ? "The server is downloading the document by URL and executing the conversion… This may take some time."
-            : "Uploading files and converting… This may take some time.");
+        busy.textContent = language.value === "ru"
+            ? (isUrlSource() ? "Скачивание и обработка документа…" : "Обработка документа…")
+            : (isUrlSource() ? "Downloading and processing document…" : "Processing document…");
+        showStatus(language.value === "ru"
+            ? (isUrlSource() ? "Сервер скачивает документ по URL и выполняет конвертацию… Это может занять некоторое время." : "Загрузка файлов и конвертация… Это может занять некоторое время.")
+            : (isUrlSource() ? "The server is downloading the document by URL and executing the conversion… This may take some time." : "Uploading files and converting… This may take some time."));
     });
 
     form.addEventListener("htmx:xhr:progress", event => {
@@ -227,9 +256,9 @@
             downloadUrl = URL.createObjectURL(blob);
             download.href = downloadUrl;
             download.download = name;
-            download.textContent = `Download ${name}`;
+            download.textContent = language.value === "ru" ? `Скачать ${name}` : `Download ${name}`;
             download.hidden = false;
-            showStatus("Ready! Download the result using the link below.");
+            showStatus(language.value === "ru" ? "Готово! Скачайте результат по ссылке ниже." : "Ready! Download the result using the link below.");
             download.focus();
         } catch {
             if (xhr === activeRequest) {

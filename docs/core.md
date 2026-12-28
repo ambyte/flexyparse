@@ -77,7 +77,7 @@ Models are pinned, SHA-256 verified and cached. Startup requires network access 
 
 ## Configuration and output
 
-Core binds the **FlexyParse** configuration section through standard .NET configuration. For example, FlexyParse__ModelApi__ApiKey configures the model key. It does not load a local environment file or map Host's shortened aliases. The [Host environment template](../.env.example) groups primary setup separately from advanced tuning; it is a Host/deployment reference, not a Core configuration loader. See [option definitions](../src/FlexyParse.Core/Options) and [Host defaults](../src/FlexyParse.Host/appsettings.json).
+Core binds the **FlexyParse** configuration section through standard .NET configuration. For example, FlexyParse__ModelApi__ApiKey configures the model key. It does not load a local environment file or map Host's shortened aliases. With local Docker Compose, the root `.env` supplies settings to the Host, which maps the aliases before Core binds its options. See the [Host environment template](../.env.example), [option definitions](../src/FlexyParse.Core/Options), and [Host defaults](../src/FlexyParse.Host/appsettings.json).
 
 Recognition defaults to enabled. Disable it per conversion when no recognizer is configured. Configure a reachable Gotenberg URL for Office/HTML input; PDF, Markdown and supported images do not require it.
 
@@ -92,6 +92,8 @@ Core passes a filtered index to recognition but keeps the original index and pag
 The [conversion input](../src/FlexyParse.Core/Pipeline/ConversionInput.cs) exposes optional image export mode, image inclusion and a caller-owned image output directory. Unspecified export mode retains historical Core/CLI text-only output. Explicit placeholder mode emits an image block without a source and a Markdown/HTML image comment; embedded mode uses data URLs; referenced mode copies normalized/extracted assets into the caller-owned directory and uses relative references based on its basename. Referenced mode requires that directory. Retain/distribute the assets alongside the document; Core does not package them. Host packages them in ZIP results, even for one document. Image blocks use **type=image**, **alt**, and optional **src**. Exported images precede any recognized blocks at the same image location. Disabling image inclusion does not disable OCR.
 
 Host applies only conversion parameters implemented by FlexyParse: output formats, recognition enablement, the local OCR profile, image export mode and image inclusion. Unsupported Docling-specific engines, presets and enrichment options are ignored at the HTTP boundary and logged by name only, without values or external delegation. Supported options retain validation. The same policy covers multipart and JSON, including background admission; unknown option values are cleared from the in-memory options before queuing. Core's filtering and output behavior apply to both synchronous and background HTTP conversions.
+
+The Host web interface supports Russian and English. It selects the initial language from the browser locale, provides a manual language selector, uses Markdown as the default output format, and groups image recognition and the API key under the Additional panel. The elapsed-time indicator appears only while a conversion is running. These are presentation settings and do not change Core conversion defaults.
 
 ## Errors and resource ownership
 

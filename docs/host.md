@@ -72,13 +72,17 @@ CLI formats are json (default), markdown and html. Output defaults to a file nex
 
 For local execution with Gotenberg published on host port 3000, use **http://localhost:3000** instead of the template's container Gotenberg address. Restart Host after changing configuration.
 
+### Web interface
+
+The web interface supports English and Russian. On first load it selects Russian when the browser language starts with `ru`; all other locales start in English. The language selector changes the interface immediately and is not persisted. The main panel contains the source, output format and conversion button. Image recognition and the API key are grouped under **Additional**. The elapsed-time indicator appears only while a conversion is running. Markdown is selected by default. The language choice affects labels and status messages only; request fields and API behavior remain unchanged.
+
 Deployment regression tests render Compose configuration in temporary directories without starting containers or reading developer settings. They verify both loading an existing root environment file and accepting its absence through resolved environment values. They do not assert that rendered output retains environment-file metadata, which differs across Compose versions. Personal startup scripts are not part of the test suite or required by CI.
 
 ## Configuration
 
 Start with **MAIN SETTINGS** in the [environment template](../.env.example): port, incoming API key, recognition provider, model API and Gotenberg address. Separate sections cover local recognition, layout analysis, advanced API settings, processing limits, background jobs and debugging. Full defaults are in [Host settings](../src/FlexyParse.Host/appsettings.json).
 
-Compose loads the local environment file. Direct .NET execution does not: set process environment variables or standard .NET configuration instead. Host priority, highest first:
+Compose loads the root `.env` file. For local CPU OCR without a model API key, set `FLEXYPARSE_RECOGNITION_PROVIDER=RapidOcr` there. Direct .NET execution reads process environment variables or standard .NET configuration. Host priority, highest first:
 
 1. Web startup configuration arguments.
 2. Standard .NET environment keys, for example FlexyParse__Recognition__Provider.

@@ -16,6 +16,7 @@ Convert **PDF, Office documents and images to JSON, Markdown or HTML** using a w
 - Optionally enable local layout analysis for columns, table detection and image segmentation.
 - Process files, public URLs or Base64 sources; use background jobs for long conversions.
 - Download one document or a ZIP archive for a batch.
+- Use the web UI in Russian or English; the language is selected automatically from the browser and can be changed manually. Markdown is the default output format, while image recognition and other secondary controls are grouped under **Additional**.
 - Export images as placeholders, embedded data URLs or referenced assets in a ZIP; skip tiny images before native recognition.
 
 ## Quick start
@@ -29,6 +30,7 @@ Requires Docker with Linux containers and **Docker Compose 2.24+**. Run from the
    ```
 
    On Windows cmd, use `copy .env.example .env` instead.
+   If you already have a local `.env`, use it directly. Git ignores this file.
 
 2. Choose recognition settings in the copied file:
 
@@ -70,7 +72,7 @@ docker compose --env-file .env -f docker/docker-compose.image.yml logs -f flexyp
 docker compose --env-file .env -f docker/docker-compose.image.yml down
 ```
 
-For GPU, add the same file selection used at startup. Shutdown preserves downloaded models; adding **-v** deletes the model volume. Gotenberg is exposed only on host loopback at port 3000; FlexyParse uses its internal service address.
+For GPU, add the same file selection used at startup. Shutdown preserves downloaded models; adding **-v** deletes the model volume. Gotenberg is exposed only on host loopback at the configured `FLEXYPARSE_GOTENBERG_PORT` (3000 by default); FlexyParse uses its internal service address.
 
 ### Run a published image (no local build)
 
