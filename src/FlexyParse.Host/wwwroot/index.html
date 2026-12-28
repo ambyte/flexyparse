@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="htmx-config" content='{"selfRequestsOnly":true,"allowEval":false,"allowScriptTags":false,"includeIndicatorStyles":false}'>
     <title>FlexyParse — document conversion</title>
-    <link rel="icon" type="image/png" href="favicon.png">
-    <link rel="stylesheet" href="app.css?v=20261228-3">
+    <link rel="icon" type="image/png" href="favicon.png?v=apex">
+    <link rel="stylesheet" href="app.css?v=20261228-5">
     <script src="lib/htmx/htmx.min.js" defer></script>
-    <script src="app.js?v=20261228-3" defer></script>
+    <script src="app.js?v=20261228-5" defer></script>
 </head>
 <body>
     <main>
         <header>
-            <a class="brand" href="./" aria-label="FlexyParse">Flexy<span>Parse</span></a>
+            <a class="brand" href="./" aria-label="FlexyParse"><img src="favicon.png?v=apex" width="36" height="36" alt="">Flexy<span>Parse</span></a>
             <label class="language" for="language"><span data-i18n="language">Language</span>
                 <select id="language" aria-label="Language">
                     <option value="en">English</option>
@@ -32,15 +32,30 @@
                   hx-post="v1/convert/file" hx-encoding="multipart/form-data" hx-swap="none"
                   hx-ext="docling-source"
                   hx-disabled-elt="find button[type='submit']" hx-sync="this:drop">
-                <label class="source-label" for="source-mode"><span data-i18n="source">Document source</span>
-                    <select id="source-mode" aria-controls="file-source url-source">
-                        <option value="files" data-i18n="filesSource">Files from device</option>
-                        <option value="url" data-i18n="urlSource">Link (URL)</option>
-                    </select>
-                </label>
+                <div class="top-options">
+                    <label class="source-label" for="source-mode"><span data-i18n="source">Document source</span>
+                        <select id="source-mode" aria-controls="file-source url-source">
+                            <option value="files" data-i18n="filesSource">Files from device</option>
+                            <option value="url" data-i18n="urlSource">Link (URL)</option>
+                        </select>
+                    </label>
+                    <div class="options">
+                        <label for="format"><span data-i18n="format">Result format</span>
+                            <select id="format" name="to_formats">
+                                <option value="md" selected>Markdown — text and markup</option>
+                                <option value="json">JSON — structured data</option>
+                                <option value="html">HTML — web document</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
                 <div id="file-source">
                     <label class="upload" for="files">
-                        <span class="upload-icon" aria-hidden="true">↑</span>
+                        <span class="upload-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>
+                            </svg>
+                        </span>
                         <strong data-i18n="choose">Choose documents</strong>
                         <span data-i18n="supported">PDF, images, Markdown and other documents (via Gotenberg)</span>
                         <input id="files" name="files" type="file"
@@ -55,16 +70,6 @@
                                aria-describedby="url-help">
                     </label>
                     <p id="url-help" class="muted" data-i18n="urlHelp">Direct public HTTP(S) link to the document. The file will be downloaded by the server. Links to the local network and redirects are not supported.</p>
-                </div>
-
-                <div class="options">
-                    <label for="format"><span data-i18n="format">Result format</span>
-                        <select id="format" name="to_formats">
-                            <option value="md" selected>Markdown — text and markup</option>
-                            <option value="json">JSON — structured data</option>
-                            <option value="html">HTML — web document</option>
-                        </select>
-                    </label>
                 </div>
 
                 <details class="advanced">
@@ -99,8 +104,6 @@
                 Without it, use the HTTP API or command-line interface.</p></noscript>
         </section>
 
-        <footer><span data-i18n="footer">Files are processed using the existing FlexyParse API. The service is intended for a trusted network.</span>
-            <a href="docs">Swagger / documentation API</a></footer>
     </main>
 </body>
 </html>

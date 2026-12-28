@@ -19,6 +19,7 @@ test("real htmx requests run and stop the stopwatch; description fills desktop a
     const assets = new Map([
         ["/", ["index.html", "text/html"]],
         ["/app.css", ["app.css", "text/css"]],
+        ["/favicon.png", ["favicon.png", "image/png"]],
         ["/app.js", ["app.js", "text/javascript"]],
         ["/lib/htmx/htmx.min.js", ["lib/htmx/htmx.min.js", "text/javascript"]]
     ]);
@@ -40,10 +41,11 @@ test("real htmx requests run and stop the stopwatch; description fills desktop a
         await new Promise(resolve => { releaseResponse = resolve; });
         await route.fulfill({
             status: 200, contentType: "application/json",
-            body: JSON.stringify({ status: "success", document: { json_content: { pages: [] } } })
+            body: JSON.stringify({ status: "success", document: { md_content: "# Test" } })
         });
     });
     await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    assert.equal(await page.inputValue("#format"), "md");
     for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 900 });
         const layout = await page.locator(".intro-description").evaluate(element => ({
